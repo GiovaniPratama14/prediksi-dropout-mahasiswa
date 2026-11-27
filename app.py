@@ -142,7 +142,7 @@ def latih_model():
         RandomForestClassifier(random_state=42, class_weight="balanced"),
         {"n_estimators": [100, 200], "max_depth": [None, 15],
          "min_samples_split": [2, 5], "min_samples_leaf": [1, 2]},
-        cv=3, scoring="f1_macro", n_jobs=-1).fit(X_tr, y_tr)
+        cv=3, scoring="f1_macro", n_jobs=1).fit(X_tr, y_tr)
     best = grid.best_estimator_
     pred = best.predict(X_te)
 
@@ -211,23 +211,47 @@ def tentang_dataset():
 
     st.write("")
     t1, t2, t3 = st.tabs(["🧬 Struktur Fitur", "🗂️ Data Mentah", "📊 Distribusi Diagnosis"])
+
     with t1:
         info = pd.DataFrame({"Tipe Data": df.dtypes.astype(str),
                              "Nilai Unik": df.nunique(), "Missing": df.isna().sum()})
+        info.index.name = "Fitur"
         st.dataframe(info, use_container_width=True, height=380)
+        st.download_button("⬇️ Download struktur fitur (CSV)",
+                           info.reset_index().to_csv(index=False).encode("utf-8-sig"),
+                           "struktur_fitur.csv", "text/csv", key="dl_struktur")
+
     with t2:
         st.dataframe(df.head(50), use_container_width=True, height=380)
-        st.caption(f"{df.shape[0]:,} baris × {df.shape[1]} kolom")
+        st.caption(f"Menampilkan 50 baris pertama dari {df.shape[0]:,} baris × {df.shape[1]} kolom")
+        d1, d2 = st.columns(2)
+        d1.download_button("⬇️ Download dataset lengkap (CSV)",
+                           df.to_csv(index=False).encode("utf-8-sig"),
+                           "dataset_dropout_mahasiswa.csv", "text/csv", key="dl_full")
+        d2.download_button("⬇️ Download 50 baris pertama (CSV)",
+                           df.head(50).to_csv(index=False).encode("utf-8-sig"),
+                           "dataset_sampel_50.csv", "text/csv", key="dl_sample")
+
     with t3:
         dist = df["Target"].value_counts().reset_index()
         dist.columns = ["Target", "Jumlah"]
+        dist["Persen (%)"] = (dist["Jumlah"] / dist["Jumlah"].sum() * 100).round(2)
+
+        fig_pie = tema(px.pie(dist, names="Target", values="Jumlah", hole=.55,
+                              color="Target", color_discrete_map=WARNA), 380)
+        fig_bar = tema(px.bar(dist, x="Target", y="Jumlah", color="Target", text="Jumlah",
+                              color_discrete_map=WARNA), 380)
         c1, c2 = st.columns(2)
-        with c1:
-            tampil(px.pie(dist, names="Target", values="Jumlah", hole=.55,
-                          color="Target", color_discrete_map=WARNA))
-        with c2:
-            tampil(px.bar(dist, x="Target", y="Jumlah", color="Target", text="Jumlah",
-                          color_discrete_map=WARNA))
+        c1.plotly_chart(fig_pie, use_container_width=True)
+        c2.plotly_chart(fig_bar, use_container_width=True)
+
+        d1, d2 = st.columns(2)
+        d1.download_button("⬇️ Download tabel distribusi (CSV)",
+                           dist.to_csv(index=False).encode("utf-8-sig"),
+                           "distribusi_diagnosis.csv", "text/csv", key="dl_dist")
+        d2.download_button("⬇️ Download grafik (HTML interaktif)",
+                           fig_bar.to_html(include_plotlyjs="cdn").encode(),
+                           "grafik_distribusi.html", "text/html", key="dl_grafik")
 
 
 def eda():
